@@ -132,6 +132,13 @@ const SRCOK = /^https:\/\/(www\.data\.jma\.go\.jp\/fcd\/yoho\/kensho\/explanatio
   // 過去の日の問題が変わらない（data.js を直したときの見張り。値は 2026-11-27 に作ったもの）
   // 1問目だけでなく、いくつかの日の5問と上級3問の全部（種類と言い方・選び肢の印）を見る（種類や言い方を足すと、全部の日の問題が変わるため。shigaisen-yomi #1 の CodeRabbit）
   const snap = ["2026-11-27", "2026-11-28", "2026-12-23"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return `${P.kind}:${P.v}:${P.opts.join("/")}`; }).join(",")).join(";");
+  // 言葉で当たらない：2026-12-28 の日から、「でも」を含む選び肢は、正解だけにならない（まちがいにも入る）。過去の日の問題は変えない
+  {
+    let n = 0, wrongWith = 0, old = 0;
+    for (let i = 0; i < 40; i++) { const t = `zero|2026-12-28:x${i}`, P = G.make(t); n++; const w = P.opts.filter((o) => o.includes("でも") && o !== P.ans); if (P.opts.includes(P.ans) && w.length >= 1) wrongWith++; }
+    for (let i = 0; i < 10; i++) { const P = G.make(`zero|2026-12-23:x${i}`); if (P.opts.some((o) => o.includes("でも") && o !== P.ans)) old++; }
+    check("言葉で当たらない：2026-12-28 の日から、「どの基準でも…」の問いのまちがいの選び肢にも「でも」が入る（過去の日は変えない）", wrongWith === n && old === 0, `${wrongWith}/${n}・過去の日 ${old}`);
+  }
   check("過去の日（2026-11-27・11-28・12-23）の5問と上級3問が作ったときのまま（種類・言い方を足す・並べ替える・消すと変わる）", snap === PINS, snap);
 }
 

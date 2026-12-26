@@ -31,6 +31,11 @@
   // part:pickN:begin（shared-workflows の template/parts/data/pickN.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
   function pickN(R, a, n) { return shuffle(R, a).slice(0, n); }
   // part:pickN:end
+  // part:freshTag:begin（shared-workflows の template/parts/data/freshTag.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function freshTag(tag, from) { const m = /\|(\d{4}-\d\d-\d\d):/.exec(String(tag || "")); return !m || m[1] >= from; }
+  // part:freshTag:end
+  // 2026-12-28 の日から、「どの基準でも、どちらかが残る」だけが「でも」を含む選び肢にならないよう、まちがいにも「どの基準でも…」を入れる（言葉で当たる偏り。過去の日は変えない）
+  const CUE_FROM = "2026-12-28";
 
   // 1日：{ s:雲の強さ, came:来たか }
   const oneDay = (R, s) => ({ s, came: R() < pCome(s) });
@@ -169,20 +174,20 @@
   }
   // どちらも0にできない：10日の記録で、空振りも見逃しも0になる基準を選ぶ（答えは「どの基準でも残る」）
   function zero() {
-    const ANS = "どの基準でも、どちらかが残る";
+    const ANS = "どの基準でも、どちらかが残る", ZWRONG = ["どの基準でも、両方0にできる", "どんな基準でも、両方0になる"];
     const SIT = [
       () => "この10日で、空振りも見逃しも0になる基準は？",
       () => "基準をどこにすれば、空振り0・見逃し0になる？",
       () => "点線（基準）を動かして、空振りも見逃しも無くせる？",
     ];
-    return (R, lv) => {
+    return (R, lv, fresh) => {
       const days = strip(R, 10, [], (d) => noZero(d) && d.filter((x) => x.came).length >= 3 && d.filter((x) => !x.came).length >= 3);
       const cand = shuffle(R, [30, 40, 50, 60, 70, 80]).slice(0, lv === 0 ? 2 : 3).sort((a, b) => a - b), si = ri(R, 0, SIT.length - 1);
       // 見せる基準の線は、空振り＋見逃しがいちばん少ない所（全部の整数を調べる。5刻みだと少ない所を見落とす。CodeRabbit #1）
       let best = 50, bm = 99; for (let t = 0; t <= 101; t++) { const o = tally(days, t); if (o.b + o.c < bm) { bm = o.b + o.c; best = t; } }
       const ob = tally(days, best);
       return {
-        type: "act", media: MEDIA.kazoe, q: SIT[si](), opts: shuffle(R, [ANS, ...cand.map((t) => `基準${t}以上`)]), ans: ANS, rev: false, v: `${si}.${cand.join(".")}.${days.map((x) => x.s + (x.came ? "+" : "")).join("")}`,
+        type: "act", media: MEDIA.kazoe, q: SIT[si](), opts: shuffle(R, [ANS, ...cand.map((t) => `基準${t}以上`).map((x, i, a) => (fresh && i === a.length - 1 ? ZWRONG[cand[0] / 10 % 2] : x))]), ans: ANS, rev: false, v: `${si}.${cand.join(".")}.${days.map((x) => x.s + (x.came ? "+" : "")).join("")}`,
         sim: { kind: "strip", days, t: best, show: "bc", free: true }, grp: null,
         name: "空振りも見逃しも0にはできない",
         why: `来た日より強い雲で、来なかった日があります。いちばん少ない基準${best}でも、空振り${ob.b}日・見逃し${ob.c}日が残ります。`,
@@ -285,7 +290,7 @@
   function make(tag) {
     const [kind] = String(tag).split("|"), k = Object.prototype.hasOwnProperty.call(BY, kind) ? BY[kind] : null;
     if (!k) return null;
-    const p = k.make(rng(seedOf(tag)), k.lv);
+    const p = k.make(rng(seedOf(tag)), k.lv, freshTag(tag, CUE_FROM));
     const P = { tag, kind, lv: k.lv, name: k.name, look: k.look, key: k.key, why: k.why, grp: null, src: k.src.map((s) => SRC[s]), ...p };
     P.gwhy = P.grp ? GRP_WHY[P.grp] : "";
     P.ask2 = P.grp ? ASK.day : "";
